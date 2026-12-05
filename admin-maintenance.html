@@ -45,6 +45,8 @@
       </div>
     </div>
 
+    <div id="mAlert" class="alert"></div>
+
     <div class="stat-grid">
       <div class="stat-tile"><div class="num" id="cnt-students">—</div><div class="label">Students</div></div>
       <div class="stat-tile"><div class="num" id="cnt-staff">—</div><div class="label">Staff accounts</div></div>
@@ -53,15 +55,43 @@
     </div>
 
     <div class="card"><h3>Database connection</h3><p style="margin:0">Status: <strong id="dbStatus" style="color:var(--text)">Checking…</strong></p></div>
+
+    <div class="card">
+      <h3>Results by school year</h3>
+      <p>Quiz results grouped by school year and grade level (Grade 10, 11 and 12). School year runs June to May.</p>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>School year</th><th>Grade 10</th><th>Grade 11</th><th>Grade 12</th><th>Other</th><th>Total</th></tr>
+          </thead>
+          <tbody id="syBody"></tbody>
+        </table>
+      </div>
+      <p class="text-muted hidden" id="syEmpty" style="margin-top:10px">No results yet.</p>
+
+      <div class="row" style="flex-wrap:wrap;margin-top:14px">
+        <select id="syFilter" style="width:auto;min-width:170px"><option value="">All school years</option></select>
+        <select id="gradeFilter" style="width:auto;min-width:170px">
+          <option value="">All grade levels</option>
+          <option value="10">Grade 10</option>
+          <option value="11">Grade 11</option>
+          <option value="12">Grade 12</option>
+          <option value="other">Other</option>
+        </select>
+        <button class="btn-primary" id="syBackupBtn">Download selected</button>
+        <button class="btn-danger" id="syClearBtn">Remove selected</button>
+      </div>
+    </div>
+
     <div class="card">
       <h3>Clean up old results</h3>
       <p>Remove quiz results older than the period you choose. This cannot be undone, so download a backup first.</p>
-      <div id="mAlert" class="alert"></div>
       <div class="row"><label style="display:flex;align-items:center;gap:8px">Older than <input type="number" id="ageSel" min="1" max="3650" step="1" value="30" style="width:100px"> days</label><button class="btn-danger" id="clearBtn">Remove old results</button></div>
     </div>
+
     <div class="card">
       <h3>Backup</h3>
-      <p>Download students, quizzes and quiz results as one JSON file.</p>
+      <p>Download students, quizzes and quiz results as one JSON file. Results are also grouped by school year and grade level.</p>
       <button class="btn-primary" id="backupBtn">Download backup</button>
     </div>
   </main>
@@ -73,7 +103,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>
-<script src="js/admin-maintenance.js"></script>
 <script src="js/scores-util.js"></script>
+<script src="js/admin-maintenance.js"></script>
 </body>
 </html>

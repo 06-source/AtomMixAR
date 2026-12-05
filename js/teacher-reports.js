@@ -45,6 +45,20 @@ AppAuth.requireRole("teacher", function (user, profile) {
     return (r && r.section) || (u && u.section) || "";
   }
 
+  // PH school year: June to May. Dec 2026 = "2026-2027"
+  function schoolYearOf(ts) {
+    if (!ts) return "No date";
+    const d = new Date(ts);
+    const start = d.getMonth() >= 5 ? d.getFullYear() : d.getFullYear() - 1;
+    return start + "-" + (start + 1);
+  }
+
+  // "GR.10 PIO" -> "10", "Grade 11 - STEM" -> "11", else "Other"
+  function gradeOfSection(section) {
+    const m = String(section || "").match(/(?:gr(?:ade)?\.?\s*)?(1[0-2])\b/i);
+    return m ? m[1] : "Other";
+  }
+
   // Makikita lang ng teacher ang students sa sections na hawak niya
   function isVisible(s) {
     return AppAuth.canSeeSection(profile, sectionOfUid(s.uid));
@@ -184,10 +198,12 @@ AppAuth.requireRole("teacher", function (user, profile) {
       stats: generated + "  |  Students: " + $("statStudents").textContent +
         "  |  Class average: " + $("statAvg").textContent +
         "  |  Need support (below " + SUPPORT + "%): " + $("statSupport").textContent,
-      studHead: ["CSC ID", "Section", "Attempts", "Score", "Best", "Latest", "Status", "Strongest / needs practice"],
+      studHead: ["CSC ID", "Section", "Grade", "School year", "Attempts", "Score", "Best", "Latest", "Status", "Strongest / needs practice"],
       studRows: matches.map(s => [
         s.id,
         s.section,
+        gradeOfSection(s.section),
+        schoolYearOf(s.latest.date),
         s.n,
         s.latest.score + " / " + s.latest.total,
         s.best.pct + "% - " + s.best.quiz,
@@ -208,6 +224,17 @@ AppAuth.requireRole("teacher", function (user, profile) {
   function fileName(ext) {
     return "AtomMixAR-report-" + new Date().toISOString().slice(0, 10) + "." + ext;
   }
+
+  // Tanggalin ang mga character na hindi valid sa XML (sanhi ng "corrupt" sa Excel)
+  function clean(v) {
+    if (typeof v === "number") return isFinite(v) ? v : "";
+    if (v === null || v === undefined) return "";
+    return String(v)
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+      .replace(/[\uD800-\uDFFF]/g, "") // sirang surrogate pairs
+      .slice(0, 32000);
+  }
+  const cleanRow = r => r.map(clean);
 
   function exportPdf() {
     if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -251,21 +278,37 @@ AppAuth.requireRole("teacher", function (user, profile) {
     }
     if (!exportData.studRows.length) { alert("No results to export."); return; }
 
-    const wb = XLSX.utils.book_new();
+    try {
+      const wb = XLSX.utils.book_new();
 
-    const ws1 = XLSX.utils.aoa_to_sheet([
-      [exportData.title],
-      [exportData.stats],
-      [],
-      exportData.studHead
-    ].concat(exportData.studRows));
-    ws1["!cols"] = [{ wch: 22 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 30 }, { wch: 22 }, { wch: 14 }, { wch: 40 }];
-    XLSX.utils.book_append_sheet(wb, ws1, "By student");
+      const ws1 = XLSX.utils.aoa_to_sheet([
+        [clean(exportData.title)],
+        [clean(exportData.stats)],
+        [],
+        cleanRow(exportData.studHead)
+      ].concat(exportData.studRows.map(cleanRow)));
+      ws1["!cols"] = [{ wch: 22 }, { wch: 16 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 30 }, { wch: 22 }, { wch: 14 }, { wch: 40 }];
+      XLSX.utils.book_append_sheet(wb, ws1, "By student");
 
-    const ws2 = XLSX.utils.aoa_to_sheet([exportData.quizHead].concat(exportData.quizRows));
-    ws2["!cols"] = [{ wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 12 }];
-    XLSX.utils.book_append_sheet(wb, ws2, "By quiz");
+      const ws2 = XLSX.utils.aoa_to_sheet([cleanRow(exportData.quizHead)].concat(exportData.quizRows.map(cleanRow)));
+      ws2["!cols"] = [{ wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 12 }];
+      XLSX.utils.book_append_sheet(wb, ws2, "By quiz");
 
-    XLSX.writeFile(wb, fileName("xlsx"));
+      // Gumawa ng totoong .xlsx bytes, tapos i-download bilang Blob
+      const bytes = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      const blob = new Blob([bytes], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName("xlsx");
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (e) {
+      console.error(e);
+      alert("Could not create the Excel file: " + e.message);
+    }
   }
 });
